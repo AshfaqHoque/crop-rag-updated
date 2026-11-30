@@ -40,6 +40,7 @@ tests/section_test_results.json
 # Runtime data and logs
 data/chroma/
 data/crops.db
+data/ais_data.json
 *.log
 logs/
 

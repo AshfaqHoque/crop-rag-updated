@@ -10,7 +10,7 @@ Grounded crop-advisory assistant for farmers in Bangladesh. Answers questions ab
 - **Bangla / Banglish / English** support with history-aware query rewriting
 - **Entity-aware query decomposition** with parallel fan-out retrieval
 - **Hybrid retrieval** over Chroma collections + external reranker + LLM context compression
-- **Separate knowledge bases** for crops, company info, and soil testing (Porokh)
+- **Separate knowledge bases** for crops, company info, soil testing (Porokh), and crawled AIS articles
 - **Streaming and non-streaming** chat API
 - **Multi-turn memory** via LangGraph checkpointer (in-memory or Redis)
 - **Streamlit UI** for local demos
@@ -130,8 +130,8 @@ flowchart LR
 | **rewrite_query** | Resolves pronouns/coreferences from conversation history; converts Banglish → native Bangla script; preserves entity identity |
 | **route** | Classifies intent: `crop_query`, `company_query`, `soil_test_query`, `chitchat`, `capability_query`, `meaningless`, `request_agronomist` |
 | **decompose_query** | Splits multi-entity questions into subqueries while retaining shared context (crop + disease, etc.) |
-| **retrieve_rerank_and_compress** | Hybrid retrieval → external reranker → LLM span extraction (runs in parallel per subquery); empty results use the AIS web-search endpoint |
-| **web_search** | Fetches AIS search results when local retrieval has no relevant context; results are passed to `generate` as grounded context |
+| **retrieve_rerank_and_compress** | Hybrid retrieval → external reranker → LLM span extraction (runs in parallel per subquery); empty results query the AIS collection |
+| **web_search** | Retrieves matching crawled AIS articles from the dedicated Chroma collection when local retrieval has no relevant context; results are passed to `generate` as grounded context |
 | **generate** | Produces a grounded, conversational answer in the user’s language; never invents rates or cites the context as a source |
 
 Other intents bypass retrieval and go to dedicated generation nodes.
@@ -236,6 +236,7 @@ Reset and rebuild all collections:
 python -m app.ingestion.build_index --fetch --reset
 python -m app.ingestion.load_company_data --reset
 python -m app.ingestion.load_soil_test_data --reset
+python -m app.ingestion.load_ais_data --reset
 ```
 
 | Collection | Source | Command |
@@ -243,6 +244,7 @@ python -m app.ingestion.load_soil_test_data --reset
 | `crop_knowledge_base` | GraphQL / `data/crops.json` | `python -m app.ingestion.build_index [--fetch] [--reset]` |
 | `company_knowledge_base` | `data/aunkur_company_info.md` | `python -m app.ingestion.load_company_data [--reset]` |
 | `soil_test_knowledge_base` | Porokh + soil FAQ CSVs | `python -m app.ingestion.load_soil_test_data [--reset]` |
+| `ais_knowledge_base` | `data/ais_data.json` (one document per URL) | `python -m app.ingestion.load_ais_data [--reset]` |
 
 ### 5. Run
 
@@ -301,6 +303,7 @@ Ingest inside the container:
 docker compose exec app python -m app.ingestion.build_index --reset
 docker compose exec app python -m app.ingestion.load_company_data --reset
 docker compose exec app python -m app.ingestion.load_soil_test_data --reset
+docker compose exec app python -m app.ingestion.load_ais_data --reset
 ```
 
 ---

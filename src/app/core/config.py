@@ -42,6 +42,7 @@ class Settings(BaseSettings):
     chroma_collection: str = "crop_knowledge_base"
     chroma_company_collection: str = "company_knowledge_base"
     chroma_soil_test_collection: str = "soil_test_knowledge_base"
+    chroma_ais_collection: str = "ais_knowledge_base"
 
     # Knowledge registry
     crop_registry_path: str = "./data/crops.json"

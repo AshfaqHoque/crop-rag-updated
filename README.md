@@ -340,7 +340,7 @@ Run the agricultural question set against the configured RAG pipeline and use th
 configured chat model to score each answer from 0 to 5:
 
 ```bash
-python scripts/evaluate_rag.py
+python evaluation/evaluate_rag.py
 ```
 
 The script writes a timestamped CSV report in the project root and prints the total points

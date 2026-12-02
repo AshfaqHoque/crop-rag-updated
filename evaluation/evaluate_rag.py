@@ -13,10 +13,11 @@ import uuid
 from langchain_core.messages import HumanMessage, SystemMessage
 from pydantic import BaseModel, Field, AliasChoices
 
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
+SCRIPT_DIR = Path(__file__).resolve().parent
+PROJECT_ROOT = SCRIPT_DIR.parent
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
-DEFAULT_QUESTIONS = PROJECT_ROOT / "agricultural_rag_test_questions_with_expected_answers.md"
+DEFAULT_QUESTIONS = SCRIPT_DIR / "agricultural_rag_test_questions_with_expected_answers.md"
 EXPECTED_QUESTIONS = 150
 SEQUENTIAL_QUESTION_IDS = {126, 127, 128, 129, 130}
 QUESTION_PATTERN = re.compile(
@@ -272,7 +273,7 @@ def main() -> None:
     parser.add_argument(
         "--output",
         type=Path,
-        help="Markdown report path (defaults to a timestamped file in the project root).",
+        help="Markdown report path (defaults to a timestamped file in the evaluation folder).",
     )
     parser.add_argument(
         "--limit",
@@ -287,7 +288,7 @@ def main() -> None:
             parser.error("--limit must be greater than zero")
         questions = questions[:args.limit]
 
-    output_path = args.output or PROJECT_ROOT / (
+    output_path = args.output or SCRIPT_DIR / (
         f"agricultural_rag_test_results_{datetime.now().astimezone():%Y%m%d_%H%M%S}.md"
     )
     asyncio.run(run_evaluation(questions, output_path))

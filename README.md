@@ -334,6 +334,21 @@ pytest -q
 ruff check .
 ```
 
+## RAG benchmark
+
+Run the agricultural question set against the configured RAG pipeline and use the same
+configured chat model to score each answer from 0 to 5:
+
+```bash
+python scripts/evaluate_rag.py
+```
+
+The script writes a timestamped CSV report in the project root and prints the total points
+earned out of the possible points. It expects the services configured in `.env` to be
+available. Use `--limit 3` for a short smoke run or `--output path/to/results.csv` to choose
+a report path. Questions run in separate sessions, except Q126–Q130, which share a session
+to test conversation memory.
+
 ---
 
 ## Design notes

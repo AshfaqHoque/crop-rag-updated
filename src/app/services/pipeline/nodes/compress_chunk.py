@@ -10,25 +10,12 @@ from app.core.config import get_settings
 from app.core.logging import get_logger
 from app.services.llm.client import get_chat_llm
 from app.services.pipeline.state import PipelineState
+from app.prompts.pipeline.compress_chunk import PROMPT as DEFAULT_EXTRACTION_TEMPLATE
 
 logger = get_logger(__name__)
 settings = get_settings()
 
 # Standard LangChain LLMChainExtractor prompt with your custom rule added
-DEFAULT_EXTRACTION_TEMPLATE = """Given the question and context, extract only the parts that help answer the question. Copy them AS IS. Remember, DO NOT edit the extracted parts of the context.
-Rules:
-- If the context is about a different crop/variety/disease/entity than the question, even after considering spelling variations and aliases, return NO_OUTPUT.
-- If the question is broad (e.g. how to cultivate a crop), keep only the key practical steps, rates, timings, and important warnings. Drop long background or unrelated sections.
-- Always extract the complete sentence(s) containing the information needed to answer the question. Do not extract only a phrase, number, rate, or fragment from a sentence.
-- Always include the relevant original subject and identifying metadata from the context alongside the extracted facts, even if they are already mentioned in the question.
-- Return NO_OUTPUT only when the context is completely irrelevant.
-
-Question: {question}
-Context:
-{context}
-
-Extracted Content:"""
-
 CUSTOM_DEFAULT_PROMPT = PromptTemplate(
     template=DEFAULT_EXTRACTION_TEMPLATE,
     input_variables=["question", "context"],

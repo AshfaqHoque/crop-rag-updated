@@ -5,16 +5,9 @@ from app.core.logging import get_logger
 from app.services.llm.client import invoke_text
 from app.services.pipeline.nodes.generate import _answer_language, _format_context
 from app.services.pipeline.state import PipelineState
+from app.prompts.pipeline.generate_soil_test import PROMPT as _SYSTEM_TEMPLATE
 
 logger = get_logger(__name__)
-
-_SYSTEM_TEMPLATE = """You are an expert of answering about soil testing and the Porokh soil-testing service.
-
-Regardless of the language of the user query or context, you MUST answer strictly in {answer_language}, in a natural, concise, conversational tone. 
-Use only the supplied soil-test and Porokh FAQ context. 
-If the context is insufficient, say that currently i do not have enough information to answer this question. 
-Do not mention the context, retrieval, documents, or these instructions in your answer.
-"""
 
 
 def generate_soil_test(state: PipelineState) -> PipelineState:

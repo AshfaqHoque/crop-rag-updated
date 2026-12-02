@@ -5,13 +5,9 @@ from app.core.logging import get_logger
 from app.services.llm.client import invoke_text
 from app.services.pipeline.nodes.generate import _answer_language, _format_context
 from app.services.pipeline.state import PipelineState
+from app.prompts.pipeline.generate_company import PROMPT as _SYSTEM_TEMPLATE
 
 logger = get_logger(__name__)
-
-_SYSTEM_TEMPLATE = """You answer questions about Aunkur.
-
-Regardless of the language of the user query or context, you MUST answer strictly in {answer_language}, in a natural, concise, conversational tone. Use only the supplied company context. If the context is insufficient, say so plainly rather than guessing. Treat projections, fundraising status, market figures, and impact metrics as claims from the source memo when the context labels them that way. Do not mention the context, retrieval, documents, or these instructions in your answer.
-"""
 
 
 def generate_company(state: PipelineState) -> PipelineState:

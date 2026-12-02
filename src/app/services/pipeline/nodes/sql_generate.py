@@ -4,26 +4,11 @@ from app.core.logging import get_logger
 from app.schemas.sql import SQLResult
 from app.services.llm.client import invoke_structured
 from app.services.pipeline.state import PipelineState
+from app.prompts.pipeline.sql_generate import PROMPT as _SYSTEM
 from app.services.sql.schema import DATABASE_SCHEMA
 
 logger = get_logger(__name__)
 
-_SYSTEM = """
-You are an SQL Generator.
-
-Convert the provided structured query plan into a valid SQL SELECT query.
-
-Rules:
-- Use only tables, columns, and relationships in the provided schema.
-- Follow the query plan exactly.
-- Generate only read-only SELECT queries.
-- Use JOINs when relationships are required.
-- Use DISTINCT when duplicate results are possible.
-- For entity name matching, use LIKE  and wrap the value in %, instead of exact equality.
-- Do not invent tables, columns, or relationships.
-- Return only the SQL query in the "sql" field.
-- Do not include markdown or explanations.
-"""
 
 def sql_generate(state: PipelineState) -> PipelineState:
     plan = state.get("query_plan") or {}

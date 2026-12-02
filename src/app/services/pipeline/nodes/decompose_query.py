@@ -3,28 +3,12 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from app.schemas.extraction import DecomposedQuery
 from app.services.llm.client import invoke_structured
 from app.services.pipeline.state import PipelineState
+from app.prompts.pipeline.decompose_query import PROMPT as _SYSTEM_PROMPT
 
 from app.core.logging import get_logger
 
 logger = get_logger(__name__)
 
-_SYSTEM_PROMPT = """
-You are an agricultural query decomposer.
-
-Decompose the user's question into independent, self-contained questions when it involves multiple entities/combinations.
-
-Rules:
-1. Create one subquery per entity or distinct information need.
-2. Preserve the original intent, conditions, and relevant context in every subquery.
-3. Include the parent crop context in each child-entity(varieties/pests/diseases/chemicals/fertilizers) subquery.
-4. If only one entity is involved, do not decompose.
-5. Do not answer the questions or add new information.
-
-Output format (valid JSON only):
-{
-    "subqueries": ["question 1", "question 2"]
-}
-"""
 
 def decompose_query(state: PipelineState) -> list[str]:
     query = state.get("rewritten_query") or state.get("raw_query")

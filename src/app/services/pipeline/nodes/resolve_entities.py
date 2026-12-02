@@ -8,6 +8,7 @@ from app.core.logging import get_logger
 from app.ingestion.prepare_data import normalize_name
 from app.services.llm.client import invoke_structured
 from app.services.pipeline.state import PipelineState
+from app.prompts.pipeline.resolve_entities import PROMPT as _SYSTEM_PROMPT
 from app.services.retrieval.vector_store import get_vector_store
 
 logger = get_logger(__name__)
@@ -70,13 +71,6 @@ def _search(etype: str, mention: str, k: int = 5) -> list[str]:
             names.append(name)
     return names
 
-
-_SYSTEM_PROMPT = """
-Pick the best matching name from the candidates. Return null if none fit. Never invent names.
-Output a JSON object with two fields:
-- `selected_name`: The best matching name exactly as it appears in the candidates or null
-- `confidence`: A confidence score between 0 and 1
-"""
 
 def _pick(etype: str, mention: str, candidates: list[str]) -> str | None:
     lines = "\n".join(f"{i}. {n}" for i, n in enumerate(candidates, 1))

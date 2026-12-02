@@ -41,6 +41,7 @@ from app.schemas.chunk_schema import Chunk
 from app.ingestion.html_cleaner import clean_html, is_meaningful
 from app.schemas.extraction import LLMSplitResult
 from app.services.llm.client import invoke_structured
+from app.prompts.ingestion.llm_split import PROMPT as _LLM_SPLIT_PROMPT
 from app.core.logging import get_logger
 
 logger = get_logger(__name__)
@@ -527,23 +528,6 @@ def chunk_crop(crop: dict) -> list[Chunk]:
 
     return chunks
 
-_LLM_SPLIT_PROMPT = """
-Split the following agricultural knowledge into exactly two semantically coherent chunks.
-
-Rules:
-- Preserve all information exactly.
-- Do not summarize.
-- Do not rewrite.
-- Do not add or remove information.
-- Split only at a natural semantic boundary.
-- Keep related information together.
-
-You MUST return ONLY a valid JSON object with a single key "chunks" containing a list of 2 strings:
-     {{"chunks": ["chunk 1 text", "chunk 2 text"]}}
-
-Text:
-{text}
-"""
 def llm_splitter(chunks: list[Chunk]) -> list[Chunk]:
     """Split chunks larger than MAX_CHUNK_SIZE words into two semantic chunks."""
     updated_chunks = []

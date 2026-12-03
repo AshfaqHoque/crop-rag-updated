@@ -224,27 +224,36 @@ CHECKPOINT_BACKEND=memory     # or redis
 
 ### 4. Ingest knowledge
 
-Ensure the embedding model is available:
+Ensure the configured embedding service is running and serves the configured model. By default,
+the app expects a BGE-M3-compatible OpenAI embeddings endpoint at `http://127.0.0.1:8081/v1`;
+set `EMBED_BASE_URL` and `EMBED_MODEL` in `.env` if yours differs.
+
+Fetch the crop registry first so both the SQLite database and crop indexes use the same
+`data/crops.json`. Then rebuild the database and all Chroma collections in order:
 
 ```bash
-ollama pull bge-m3
-```
-
-Reset and rebuild all collections:
-
-```bash
-python -m app.ingestion.build_index --fetch --reset
+python -m app.ingestion.fetch_crops
+python -m app.services.sql.create_crop_db
+python -m app.ingestion.build_index --input data/crops.json --reset
+python -m app.ingestion.build_entity_index --input data/crops.json --reset
 python -m app.ingestion.load_company_data --reset
 python -m app.ingestion.load_soil_test_data --reset
 python -m app.ingestion.load_ais_data --reset
 ```
 
+The AIS loader uses the existing `data/ais_data.json`. To refresh that file first, run
+`python scripts/crawler.py`; crawling is optional when the saved data is current.
+
 | Collection | Source | Command |
 |------------|--------|---------|
 | `crop_knowledge_base` | GraphQL / `data/crops.json` | `python -m app.ingestion.build_index [--fetch] [--reset]` |
+| `sql_entities` | Crop entities in `data/crops.json` | `python -m app.ingestion.build_entity_index [--reset]` |
 | `company_knowledge_base` | `data/aunkur_company_info.md` | `python -m app.ingestion.load_company_data [--reset]` |
 | `soil_test_knowledge_base` | Porokh + soil FAQ CSVs | `python -m app.ingestion.load_soil_test_data [--reset]` |
 | `ais_knowledge_base` | `data/ais_data.json` (one document per URL) | `python -m app.ingestion.load_ais_data [--reset]` |
+
+The structured SQLite database is `data/crops.db`; create/populate it with
+`python -m app.services.sql.create_crop_db`.
 
 ### 5. Run
 
@@ -300,7 +309,10 @@ docker compose up -d --build
 Ingest inside the container:
 
 ```bash
-docker compose exec app python -m app.ingestion.build_index --reset
+docker compose exec app python -m app.ingestion.fetch_crops
+docker compose exec app python -m app.services.sql.create_crop_db
+docker compose exec app python -m app.ingestion.build_index --input /app/data/crops.json --reset
+docker compose exec app python -m app.ingestion.build_entity_index --input /app/data/crops.json --reset
 docker compose exec app python -m app.ingestion.load_company_data --reset
 docker compose exec app python -m app.ingestion.load_soil_test_data --reset
 docker compose exec app python -m app.ingestion.load_ais_data --reset

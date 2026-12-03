@@ -234,8 +234,8 @@ Fetch the crop registry first so both the SQLite database and crop indexes use t
 ```bash
 python -m app.ingestion.fetch_crops
 python -m app.services.sql.create_crop_db
-python -m app.ingestion.build_index --input data/crops.json --reset
-python -m app.ingestion.build_entity_index --input data/crops.json --reset
+python -m app.ingestion.build_index --fetch --reset
+python -m app.ingestion.build_entity_index --reset
 python -m app.ingestion.load_company_data --reset
 python -m app.ingestion.load_soil_test_data --reset
 python -m app.ingestion.load_ais_data --reset

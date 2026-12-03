@@ -355,11 +355,14 @@ configured chat model to score each answer from 0 to 5:
 python evaluation/evaluate_rag.py
 ```
 
-The script writes a timestamped CSV report in the project root and prints the total points
-earned out of the possible points. It expects the services configured in `.env` to be
-available. Use `--limit 3` for a short smoke run or `--output path/to/results.csv` to choose
-a report path. Questions run in separate sessions, except Q126–Q130, which share a session
-to test conversation memory.
+The script writes a timestamped Markdown report in the `evaluation/` directory, including
+average scores and total points for each benchmark section, followed by the overall score.
+It expects the services configured in `.env` to be available. Use `--limit 3` for a short
+smoke run, `--category 4` to evaluate only category 4, or repeat the option to select several
+categories (for example, `--category 4 --category 12`). `--limit` can be combined with category
+selection and applies to the filtered questions. Use `--output path/to/results.md` to choose
+a report path. Questions run in separate sessions, except Q126–Q130, which share a session to
+test conversation memory.
 
 ---
 

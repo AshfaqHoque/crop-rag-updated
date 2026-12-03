@@ -24,6 +24,10 @@ QUESTION_PATTERN = re.compile(
     r"^###\s+Q(?P<id>\d+)\s*[—-]\s*(?P<question>.+?)\s*$",
     re.MULTILINE,
 )
+SECTION_PATTERN = re.compile(
+    r"^##\s+(?P<number>\d+)\.\s+(?P<title>.+?)\s*$",
+    re.MULTILINE,
+)
 
 EXPECTED_PATTERN = re.compile(
     r"^\*\*Expected (?:answer|behaviour|behavior|response):\*\*\s*(?P<expected>.*)$",
@@ -55,10 +59,11 @@ def escape_markdown(value) -> str:
         .replace("\r", "<br>")
     )
 
-def parse_questions(path: Path) -> list[dict[str, str | int]]:
+def parse_questions(path: Path) -> list[dict[str, str | int | None]]:
     """Read Q-numbered prompts and their expected-answer or expected-behaviour key."""
     content = path.read_text(encoding="utf-8")
     matches = list(QUESTION_PATTERN.finditer(content))
+    sections = list(SECTION_PATTERN.finditer(content))
     if not matches:
         raise ValueError(f"No numbered questions found in {path}")
 
@@ -71,6 +76,15 @@ def parse_questions(path: Path) -> list[dict[str, str | int]]:
             raise ValueError(f"Duplicate question ID Q{question_id:03d} in {path}")
         seen_ids.add(question_id)
 
+        section_match = next(
+            (section for section in reversed(sections) if section.start() < match.start()),
+            None,
+        )
+        section = (
+            f"Section {section_match.group('number')}: {section_match.group('title')}"
+            if section_match
+            else "Uncategorized"
+        )
         block_end = matches[index + 1].start() if index + 1 < len(matches) else len(content)
         block = content[match.end():block_end]
         expected_match = EXPECTED_PATTERN.search(block)
@@ -83,6 +97,8 @@ def parse_questions(path: Path) -> list[dict[str, str | int]]:
                 "id": question_id,
                 "question": match.group("question").strip(),
                 "expected": expected_match.group("expected").strip(),
+                "section": section,
+                "category": int(section_match.group("number")) if section_match else None,
             }
         )
 
@@ -91,6 +107,58 @@ def parse_questions(path: Path) -> list[dict[str, str | int]]:
             f"Missing expected-answer text for {', '.join(missing_expected)} in {path}"
         )
     return questions
+
+
+def summarize_sections(
+    questions: list[dict[str, str | int | None]], scores: list[int]
+) -> list[dict[str, str | int | float]]:
+    """Aggregate graded question scores by their benchmark section."""
+    if len(questions) != len(scores):
+        raise ValueError("Each question must have exactly one score")
+
+    summaries: dict[str, dict[str, int]] = {}
+    for question, score in zip(questions, scores, strict=True):
+        section = str(question.get("section", "Uncategorized"))
+        summary = summaries.setdefault(section, {"questions": 0, "points": 0})
+        summary["questions"] += 1
+        summary["points"] += score
+
+    return [
+        {
+            "section": section,
+            "questions": summary["questions"],
+            "average_score": summary["points"] / summary["questions"],
+            "points": summary["points"],
+            "possible_points": summary["questions"] * 5,
+        }
+        for section, summary in summaries.items()
+    ]
+
+
+def filter_questions_by_categories(
+    questions: list[dict[str, str | int | None]], categories: list[int] | None
+) -> list[dict[str, str | int | None]]:
+    """Keep only questions in the requested numbered benchmark categories."""
+    if not categories:
+        return questions
+
+    available_categories = {
+        int(question["category"])
+        for question in questions
+        if question["category"] is not None
+    }
+    unknown_categories = set(categories) - available_categories
+    if unknown_categories:
+        available = ", ".join(str(category) for category in sorted(available_categories))
+        unknown = ", ".join(str(category) for category in sorted(unknown_categories))
+        raise ValueError(
+            f"Unknown category number(s): {unknown}. Available categories: {available or 'none'}"
+        )
+
+    selected_categories = set(categories)
+    return [
+        question for question in questions if question["category"] in selected_categories
+    ]
 
 
 def detect_language(question: str) -> str:
@@ -124,7 +192,9 @@ def grade_answer(question: str, expected: str, actual: str) -> EvaluationGrade:
     return invoke_structured(EvaluationGrade, grading_messages, temperature=0)
 
 
-async def run_evaluation(questions: list[dict[str, str | int]], output_path: Path) -> int:
+async def run_evaluation(
+    questions: list[dict[str, str | int | None]], output_path: Path
+) -> int:
     from app.schemas.chat import ChatRequest
     from app.services.chat_service import ChatService
     from app.services.pipeline.checkpointer import close_checkpointer, init_checkpointer
@@ -136,6 +206,7 @@ async def run_evaluation(questions: list[dict[str, str | int]], output_path: Pat
 
     run_id = uuid.uuid4().hex
     total_score = 0
+    scores = []
     points_possible = len(questions) * 5
 
     await init_checkpointer()
@@ -209,6 +280,7 @@ async def run_evaluation(questions: list[dict[str, str | int]], output_path: Pat
                     )
                 grade = grade_answer(question, expected, actual)
                 total_score += grade.score
+                scores.append(grade.score)
 
                 result_file.write(
                     f"| Q{question_id:03d} "
@@ -225,6 +297,19 @@ async def run_evaluation(questions: list[dict[str, str | int]], output_path: Pat
                     f"{grade.score}/5 ({elapsed:.2f}s)"
                 )
             quality_score = 100 * total_score / points_possible
+
+            result_file.write("\n\n## Section-wise Summary\n\n")
+            result_file.write(
+                "| Section | Questions | Average score | Total points |\n"
+            )
+            result_file.write("|---|---:|---:|---:|\n")
+            for summary in summarize_sections(questions, scores):
+                result_file.write(
+                    f"| {escape_markdown(summary['section'])} "
+                    f"| {summary['questions']} "
+                    f"| {summary['average_score']:.2f}/5 "
+                    f"| {summary['points']}/{summary['possible_points']} |\n"
+                )
 
             result_file.write("\n\n## Evaluation Summary\n\n")
 
@@ -280,9 +365,20 @@ def main() -> None:
         type=int,
         help="Evaluate only the first N questions, useful for a smoke test.",
     )
+    parser.add_argument(
+        "--category",
+        type=int,
+        action="append",
+        metavar="NUMBER",
+        help="Evaluate only this numbered question category; repeat to select multiple.",
+    )
     args = parser.parse_args()
 
     questions = parse_questions(args.questions)
+    try:
+        questions = filter_questions_by_categories(questions, args.category)
+    except ValueError as error:
+        parser.error(str(error))
     if args.limit is not None:
         if args.limit < 1:
             parser.error("--limit must be greater than zero")
